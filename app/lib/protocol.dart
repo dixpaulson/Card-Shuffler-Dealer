@@ -1,14 +1,16 @@
-// Text protocol shared with the firmware. Keep in sync with
-// firmware/src/config.h and docs/ble-protocol.md.
+// Text protocol shared with the firmware. Source of truth: docs/protocol.md.
+// UUIDs must match firmware/src/config.h.
 
 const String kDeviceName = 'CardDealer';
-const String kServiceUuid = '415296a3-932f-4c93-9121-587a403b78af';
-const String kCmdUuid = '1f76101a-2e74-451f-a517-d5d93c265bc6';
-const String kStatusUuid = '38b95b54-ca7d-4e08-aff1-f9611d934641';
+// Nordic UART Service (NUS).
+const String kServiceUuid = '6E400001-B5A3-F393-E0A9-E50E24DCCA9E';
+const String kRxUuid = '6E400002-B5A3-F393-E0A9-E50E24DCCA9E'; // app writes here
+const String kTxUuid = '6E400003-B5A3-F393-E0A9-E50E24DCCA9E'; // dealer notifies here
 
 const int kMaxPlayersCircle = 15;
 const int kMaxPlayersArc = 8;
-const int kMinArcDeg = 60;
+const int kMinPlayers = 2;
+const int kMinArcDeg = 30;
 const int kMaxArcDeg = 270;
 const int kMaxCardsPerPlayer = 52;
 
@@ -18,64 +20,111 @@ int maxPlayersFor(DealMode m) => m == DealMode.arc ? kMaxPlayersArc : kMaxPlayer
 
 /// Commands the app sends, one per BLE write.
 class Cmd {
-  static String mode(DealMode m) => 'MODE ${m == DealMode.arc ? 'ARC' : 'CIRCLE'}';
-  static String players(int n) => 'PLAYERS $n';
-  static String arc(int deg) => 'ARC $deg';
-  static String cards(int n) => 'CARDS $n';
-  static const deal = 'DEAL';
+  static String layout(DealMode m, int players, int spanDeg) =>
+      m == DealMode.arc ? 'LAYOUT ARC $players $spanDeg' : 'LAYOUT CIRCLE $players';
+  static String deal(int cardsEach, {int startSeat = 1}) => 'DEAL $cardsEach $startSeat';
   static String one(int seat) => 'ONE $seat';
+  static String rotate(int deg) => 'ROTATE $deg';
   static const home = 'HOME';
   static const stop = 'STOP';
   static const status = 'STATUS';
 }
 
-/// Parsed form of a "STATE ..." line from the dealer.
-class DealerStatus {
-  final String state; // IDLE, HOMING, MOVING, FEEDING, DONE, STOPPED, ERROR
-  final int dealt;
-  final int total;
-  final int seat; // 1-based, 0 when not at a seat
+/// One line received from the dealer.
+sealed class Reply {
+  static Reply parse(String line) {
+    final p = line.trim().split(RegExp(r'\s+'));
+    if (p.isEmpty || p.first.isEmpty) return OtherReply(line);
+    switch (p.first) {
+      case 'OK':
+        return OkReply(p.length > 1 ? p[1] : '');
+      case 'DONE':
+        return DoneReply(p.length > 1 ? p[1] : '');
+      case 'ERR':
+        return ErrReply(p.length > 1 ? p[1] : '', p.length > 2 ? p.sublist(2).join(' ') : '');
+      case 'CARD':
+        if (p.length >= 3) {
+          final seat = int.tryParse(p[1]);
+          final count = int.tryParse(p[2]);
+          if (seat != null && count != null) return CardReply(seat, count);
+        }
+        return OtherReply(line);
+      case 'STATE':
+        return StateReply.tryParse(p) ?? OtherReply(line);
+    }
+    return OtherReply(line);
+  }
+}
+
+class OkReply extends Reply {
+  final String command;
+  OkReply(this.command);
+}
+
+class DoneReply extends Reply {
+  final String command;
+  DoneReply(this.command);
+}
+
+class ErrReply extends Reply {
+  final String code;
+  final String text;
+  ErrReply(this.code, this.text);
+  String get friendly => switch (code) {
+        'E3' => 'Busy. Press Stop first.',
+        'E4' => 'Card jam. Clear the slot and try again.',
+        'E5' => 'Out of cards.',
+        'E6' => 'Turret could not find home.',
+        _ => '$code $text',
+      };
+}
+
+class CardReply extends Reply {
+  final int seat;
+  final int count;
+  CardReply(this.seat, this.count);
+}
+
+class OtherReply extends Reply {
+  final String line;
+  OtherReply(this.line);
+}
+
+/// STATE <idle|shuffling|dealing|rotating> LAYOUT <CIRCLE|ARC> <p> [SPAN <deg>] ANGLE <deg> CARDS <dealt>
+class StateReply extends Reply {
+  final String state;
   final DealMode mode;
   final int players;
-  final int arcDeg;
-  final int cardsPerPlayer;
-  final bool homed;
+  final int? spanDeg;
+  final int angle;
+  final int cardsDealt;
 
-  const DealerStatus({
-    this.state = 'UNKNOWN',
-    this.dealt = 0,
-    this.total = 0,
-    this.seat = 0,
-    this.mode = DealMode.circle,
-    this.players = 4,
-    this.arcDeg = 180,
-    this.cardsPerPlayer = 5,
-    this.homed = false,
-  });
+  StateReply(this.state, this.mode, this.players, this.spanDeg, this.angle, this.cardsDealt);
 
-  bool get busy => state == 'HOMING' || state == 'MOVING' || state == 'FEEDING';
-
-  /// Returns null if [line] is not a STATE line.
-  static DealerStatus? tryParse(String line) {
-    final parts = line.trim().split(RegExp(r'\s+'));
-    if (parts.length < 2 || parts.first != 'STATE') return null;
-    final kv = <String, String>{};
-    for (final p in parts.skip(2)) {
-      final i = p.indexOf('=');
-      if (i > 0) kv[p.substring(0, i)] = p.substring(i + 1);
+  static StateReply? tryParse(List<String> p) {
+    if (p.length < 2) return null;
+    final state = p[1].toLowerCase();
+    var mode = DealMode.circle;
+    int players = 4, angle = 0, cards = 0;
+    int? span;
+    for (var i = 2; i < p.length; i++) {
+      final next = i + 1 < p.length ? p[i + 1] : '';
+      switch (p[i]) {
+        case 'LAYOUT':
+          mode = next == 'ARC' ? DealMode.arc : DealMode.circle;
+          if (i + 2 < p.length) players = int.tryParse(p[i + 2]) ?? players;
+          i += 2;
+        case 'SPAN':
+          span = int.tryParse(next);
+          i++;
+        case 'ANGLE':
+          angle = int.tryParse(next) ?? 0;
+          i++;
+        case 'CARDS':
+          cards = int.tryParse(next) ?? 0;
+          i++;
+      }
     }
-    int n(String k, int d) => int.tryParse(kv[k] ?? '') ?? d;
-    final dealtParts = (kv['dealt'] ?? '0/0').split('/');
-    return DealerStatus(
-      state: parts[1],
-      dealt: int.tryParse(dealtParts.first) ?? 0,
-      total: dealtParts.length > 1 ? int.tryParse(dealtParts[1]) ?? 0 : 0,
-      seat: n('seat', 0),
-      mode: kv['mode'] == 'ARC' ? DealMode.arc : DealMode.circle,
-      players: n('players', 4),
-      arcDeg: n('arc', 180),
-      cardsPerPlayer: n('cards', 5),
-      homed: kv['homed'] == '1',
-    );
+    return StateReply(state, mode, players, span, angle, cards);
   }
 }

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include <string>
+
 #include "dealer_logic.h"
 
 using namespace dealer;
@@ -62,20 +64,38 @@ static void testSteps() {
 }
 
 static void testParse() {
-  CHECK(parseCommand("deal").type == CmdType::Deal);
-  CHECK(parseCommand("  MODE arc ").type == CmdType::Mode);
-  CHECK(parseCommand("MODE ARC").mode == Mode::Arc);
-  CHECK(parseCommand("MODE square").type == CmdType::Invalid);
-  Command p = parseCommand("PLAYERS 15");
-  CHECK(p.type == CmdType::Players && p.value == 15);
-  CHECK(parseCommand("PLAYERS 16").type == CmdType::Invalid);
-  CHECK(parseCommand("PLAYERS x").type == CmdType::Invalid);
-  CHECK(parseCommand("ARC 200").value == 200);
-  CHECK(parseCommand("CARDS 7").value == 7);
-  CHECK(parseCommand("ONE 3").value == 3);
-  CHECK(parseCommand("ROTATE -45").value == -45);
-  CHECK(parseCommand("FLY").type == CmdType::Invalid);
-  CHECK(!parseCommand("FLY").error.empty());
+  CHECK(parseCommand("home").type == CmdType::Home);
+  CHECK(parseCommand("STOP\n").type == CmdType::Stop);
+  CHECK(parseCommand("STATUS").verb == "STATUS");
+
+  Command l = parseCommand("LAYOUT CIRCLE 15");
+  CHECK(l.type == CmdType::Layout && l.mode == Mode::Circle && l.players == 15);
+  CHECK(parseCommand("LAYOUT CIRCLE 16").type == CmdType::Invalid);
+  CHECK(parseCommand("LAYOUT CIRCLE 1").type == CmdType::Invalid);
+  Command a = parseCommand("layout arc 5 180");
+  CHECK(a.type == CmdType::Layout && a.mode == Mode::Arc && a.players == 5 && a.span == 180);
+  CHECK(parseCommand("LAYOUT ARC 9 180").type == CmdType::Invalid);
+  CHECK(parseCommand("LAYOUT ARC 5").type == CmdType::Invalid);
+  CHECK(parseCommand("LAYOUT ARC 5 20").type == CmdType::Invalid);
+  CHECK(std::string(parseCommand("LAYOUT SQUARE 4").errCode) == "E2");
+
+  Command d = parseCommand("DEAL 5");
+  CHECK(d.type == CmdType::Deal && d.count == 5 && d.seat == 1);
+  Command d2 = parseCommand("DEAL 2 3");
+  CHECK(d2.count == 2 && d2.seat == 3);
+  CHECK(parseCommand("DEAL").type == CmdType::Invalid);
+  CHECK(parseCommand("DEAL 0").type == CmdType::Invalid);
+
+  CHECK(parseCommand("ONE 3").seat == 3);
+  CHECK(parseCommand("ROTATE 90").deg == 90);
+  CHECK(parseCommand("ROTATE 360").type == CmdType::Invalid);
+  CHECK(parseCommand("SHUFFLE").count == 3);
+  CHECK(parseCommand("SHUFFLE 4").count == 4);
+  CHECK(parseCommand("SHUFFLE 11").type == CmdType::Invalid);
+
+  Command u = parseCommand("FLY");
+  CHECK(u.type == CmdType::Invalid && std::string(u.errCode) == "E1");
+  CHECK(parseCommand("").type == CmdType::Invalid);
 }
 
 int main() {

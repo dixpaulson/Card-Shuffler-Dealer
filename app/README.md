@@ -1,6 +1,6 @@
 # Card Dealer phone app
 
-Flutter app for iPhone and Android that finds the dealer over Bluetooth LE and controls it:
+Flutter app for iPhone and Android that finds the dealer over Bluetooth LE and controls it using the commands in [`docs/protocol.md`](../docs/protocol.md):
 mode (full circle or arc), players, arc width, cards each, Deal, Stop, deal one card to a seat,
 and a live picture of the seats.
 

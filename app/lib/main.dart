@@ -135,24 +135,23 @@ class _ControlPanelState extends State<ControlPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final s = ble.status;
-    // Take the dealer's saved settings the first time we hear from it.
-    if (!synced && s.state != 'UNKNOWN') {
-      mode = s.mode;
-      players = s.players;
-      arcDeg = s.arcDeg;
-      cards = s.cardsPerPlayer;
+    // Take the dealer's current layout the first time we hear from it.
+    final st = ble.lastState;
+    if (!synced && st != null) {
+      mode = st.mode;
+      players = st.players;
+      if (st.spanDeg != null) arcDeg = st.spanDeg!;
       synced = true;
     }
     final maxP = maxPlayersFor(mode);
     if (players > maxP) players = maxP;
     if (oneSeat > players) oneSeat = players;
-    final busy = s.busy;
+    final busy = ble.busy;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _StatusCard(status: s),
+        _StatusCard(ble: ble),
         const SizedBox(height: 12),
         SegmentedButton<DealMode>(
           segments: const [
@@ -167,10 +166,10 @@ class _ControlPanelState extends State<ControlPanel> {
           child: SizedBox(
             width: 200,
             height: 200,
-            child: CustomPaint(painter: SeatPainter(mode: mode, players: players, arcDeg: arcDeg, active: s.seat)),
+            child: CustomPaint(painter: SeatPainter(mode: mode, players: players, arcDeg: arcDeg, active: busy ? ble.seat : 0)),
           ),
         ),
-        _sliderRow('Players', players, 1, maxP, busy, (v) => setState(() => players = v)),
+        _sliderRow('Players', players, kMinPlayers, maxP, busy, (v) => setState(() => players = v)),
         if (mode == DealMode.arc)
           _sliderRow('Arc width', arcDeg, kMinArcDeg, kMaxArcDeg, busy, (v) => setState(() => arcDeg = v), suffix: '°', divisionsStep: 10),
         _sliderRow('Cards each', cards, 1, kMaxCardsPerPlayer, busy, (v) => setState(() => cards = v)),
@@ -248,50 +247,45 @@ class _ControlPanelState extends State<ControlPanel> {
     );
   }
 
-  Future<void> _sendSettings() async {
-    // Mode first, so the dealer applies the right player limit.
-    await ble.send(Cmd.mode(mode));
-    await ble.send(Cmd.players(players));
-    await ble.send(Cmd.arc(arcDeg));
-    await ble.send(Cmd.cards(cards));
-  }
-
   Future<void> _deal() async {
-    await _sendSettings();
-    await ble.send(Cmd.deal);
+    await ble.send(Cmd.layout(mode, players, arcDeg));
+    ble.expectCards(players * cards);
+    await ble.send(Cmd.deal(cards));
   }
 
   Future<void> _dealOne() async {
-    await _sendSettings();
+    await ble.send(Cmd.layout(mode, players, arcDeg));
+    ble.expectCards(1);
     await ble.send(Cmd.one(oneSeat));
   }
 }
 
 class _StatusCard extends StatelessWidget {
-  final DealerStatus status;
-  const _StatusCard({required this.status});
+  final DealerBle ble;
+  const _StatusCard({required this.ble});
 
   @override
   Widget build(BuildContext context) {
-    final s = status;
-    final progress = s.total > 0 ? s.dealt / s.total : 0.0;
+    final progress = ble.total > 0 ? ble.dealt / ble.total : 0.0;
+    final title = switch (ble.activity) {
+      'DEAL' => 'Dealing',
+      'ONE' => 'Dealing one card',
+      'HOME' => 'Finding home',
+      'ROTATE' => 'Turning',
+      'idle' => 'Ready',
+      _ => 'Connected',
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text(s.state, style: Theme.of(context).textTheme.titleLarge),
-                const Spacer(),
-                if (!s.homed) const Chip(label: Text('Not homed')),
-              ],
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             LinearProgressIndicator(value: progress),
             const SizedBox(height: 4),
-            Text('${s.dealt} of ${s.total} cards dealt${s.seat > 0 ? ' · at seat ${s.seat}' : ''}'),
+            Text('${ble.dealt} of ${ble.total} cards dealt${ble.seat > 0 ? ' · last to seat ${ble.seat}' : ''}'),
           ],
         ),
       ),

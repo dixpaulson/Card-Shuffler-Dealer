@@ -7,10 +7,11 @@
 
 // ---------------- BLE ----------------
 #define BLE_DEVICE_NAME "CardDealer"
-// Custom 128-bit UUIDs. The phone app uses the same values (app/lib/protocol.dart).
-#define BLE_SERVICE_UUID "415296a3-932f-4c93-9121-587a403b78af"
-#define BLE_CMD_UUID     "1f76101a-2e74-451f-a517-d5d93c265bc6"  // phone -> dealer, write
-#define BLE_STATUS_UUID  "38b95b54-ca7d-4e08-aff1-f9611d934641"  // dealer -> phone, read + notify
+// Nordic UART Service (NUS) UUIDs, as in docs/protocol.md. The phone app uses the
+// same values (app/lib/protocol.dart). nRF Connect's UART screen also works with these.
+#define BLE_SERVICE_UUID "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+#define BLE_RX_UUID      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"  // phone -> dealer, write
+#define BLE_TX_UUID      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"  // dealer -> phone, notify
 
 // ---------------- Turret stepper ----------------
 // [GUESS] NEMA 17 stepper on a TMC2209 driver in STEP/DIR mode (quiet, cheap).

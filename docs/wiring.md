@@ -4,6 +4,8 @@ No parts have been bought yet. Everything here is a **suggested starting point**
 because it is cheap, common and easy to use with an ESP32. Change `firmware/src/config.h`
 if you choose differently.
 
+The parts list in the main README is the shopping list. Drop-in swaps that need no code changes: an A4988 or TMC2208 instead of the TMC2209, and a TB6612FNG instead of the DRV8833 (tie its PWMA and STBY pins high and use AIN1/AIN2 as below).
+
 ## Suggested parts
 
 | Job | Part (guess) | Why |
@@ -39,7 +41,7 @@ Microstepping is assumed to be 1/16 (`MICROSTEPS` in `config.h`).
 
 ## Things to check once the parts arrive
 
-1. Jog with `ROTATE 90` from nRF Connect and measure: if the turret turns a different
+1. Send `HOME` then `ROTATE 90` from nRF Connect and measure: if the turret turns a different
    amount, fix `TURRET_GEAR_RATIO` or `MICROSTEPS`.
 2. Point seat 1 where you want it and set `HOME_OFFSET_DEG`.
 3. Feed single cards and tune `FEED_PWM_FORWARD` and the `FEED_*` timings until you get

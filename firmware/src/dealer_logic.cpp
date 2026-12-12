@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
 
 namespace dealer {
 
@@ -91,53 +92,88 @@ static bool parseInt(const std::string& s, int& out) {
   return true;
 }
 
-static Command invalid(const std::string& why) {
-  Command c;
+static std::vector<std::string> split(const std::string& line) {
+  std::vector<std::string> out;
+  size_t i = 0;
+  while (i < line.size()) {
+    while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i]))) ++i;
+    size_t j = i;
+    while (j < line.size() && !std::isspace(static_cast<unsigned char>(line[j]))) ++j;
+    if (j > i) out.push_back(line.substr(i, j - i));
+    i = j;
+  }
+  return out;
+}
+
+static Command bad(Command c, const char* code, const std::string& why) {
+  c.type = CmdType::Invalid;
+  c.errCode = code;
   c.error = why;
   return c;
 }
 
+// Reads args[idx] as an int in [lo, hi]. Missing and optional -> keeps `out`.
+static bool argInt(const std::vector<std::string>& a, size_t idx, int lo, int hi, bool optional, int& out) {
+  if (idx >= a.size()) return optional;
+  int v;
+  if (!parseInt(a[idx], v) || v < lo || v > hi) return false;
+  out = v;
+  return true;
+}
+
+static std::string range(const char* what, int lo, int hi) {
+  return std::string(what) + " must be " + std::to_string(lo) + "-" + std::to_string(hi);
+}
+
 Command parseCommand(const std::string& raw) {
-  std::string line = upper(trim(raw));
-  std::string verb = line, arg;
-  size_t sp = line.find(' ');
-  if (sp != std::string::npos) {
-    verb = line.substr(0, sp);
-    arg = trim(line.substr(sp + 1));
-  }
-
+  std::vector<std::string> a = split(upper(trim(raw)));
   Command c;
-  if (verb == "DEAL") { c.type = CmdType::Deal; return c; }
-  if (verb == "HOME") { c.type = CmdType::Home; return c; }
-  if (verb == "STOP") { c.type = CmdType::Stop; return c; }
-  if (verb == "STATUS") { c.type = CmdType::Status; return c; }
+  if (a.empty()) return bad(c, "E1", "empty command");
+  c.verb = a[0];
+  const std::string& v = a[0];
 
-  if (verb == "MODE") {
-    if (arg == "CIRCLE") { c.type = CmdType::Mode; c.mode = Mode::Circle; return c; }
-    if (arg == "ARC") { c.type = CmdType::Mode; c.mode = Mode::Arc; return c; }
-    return invalid("MODE needs CIRCLE or ARC");
-  }
-
-  struct NumCmd { const char* name; CmdType type; int lo; int hi; };
-  static const NumCmd numeric[] = {
-      {"PLAYERS", CmdType::Players, 1, kMaxPlayersCircle},
-      {"ARC", CmdType::Arc, kMinArcDeg, kMaxArcDeg},
-      {"CARDS", CmdType::Cards, 1, kMaxCardsPerPlayer},
-      {"ONE", CmdType::One, 1, kMaxPlayersCircle},
-      {"ROTATE", CmdType::Rotate, -360, 360},
-  };
-  for (const auto& n : numeric) {
-    if (verb != n.name) continue;
-    int v;
-    if (!parseInt(arg, v)) return invalid(std::string(n.name) + " needs a number");
-    if (v < n.lo || v > n.hi) {
-      return invalid(std::string(n.name) + " must be " + std::to_string(n.lo) + ".." + std::to_string(n.hi));
-    }
-    c.type = n.type;
-    c.value = v;
+  if (v == "HOME" || v == "STOP" || v == "STATUS") {
+    c.type = v == "HOME" ? CmdType::Home : v == "STOP" ? CmdType::Stop : CmdType::Status;
     return c;
   }
-  return invalid("unknown command: " + verb);
+  if (v == "SHUFFLE") {
+    c.count = 3;
+    if (!argInt(a, 1, 1, 10, true, c.count)) return bad(c, "E2", range("passes", 1, 10));
+    c.type = CmdType::Shuffle;
+    return c;
+  }
+  if (v == "LAYOUT") {
+    if (a.size() < 2) return bad(c, "E2", "LAYOUT CIRCLE <p> or LAYOUT ARC <p> <span>");
+    if (a[1] == "CIRCLE") {
+      c.mode = Mode::Circle;
+      if (!argInt(a, 2, 2, kMaxPlayersCircle, false, c.players)) return bad(c, "E2", range("players", 2, kMaxPlayersCircle));
+    } else if (a[1] == "ARC") {
+      c.mode = Mode::Arc;
+      if (!argInt(a, 2, 2, kMaxPlayersArc, false, c.players)) return bad(c, "E2", range("players", 2, kMaxPlayersArc));
+      if (!argInt(a, 3, kMinArcDeg, kMaxArcDeg, false, c.span)) return bad(c, "E2", range("span", kMinArcDeg, kMaxArcDeg));
+    } else {
+      return bad(c, "E2", "LAYOUT needs CIRCLE or ARC");
+    }
+    c.type = CmdType::Layout;
+    return c;
+  }
+  if (v == "DEAL") {
+    if (!argInt(a, 1, 1, kMaxCardsPerPlayer, false, c.count)) return bad(c, "E2", range("cards", 1, kMaxCardsPerPlayer));
+    if (!argInt(a, 2, 1, kMaxPlayersCircle, true, c.seat)) return bad(c, "E2", range("start seat", 1, kMaxPlayersCircle));
+    c.type = CmdType::Deal;
+    return c;
+  }
+  if (v == "ONE") {
+    if (!argInt(a, 1, 1, kMaxPlayersCircle, false, c.seat)) return bad(c, "E2", range("seat", 1, kMaxPlayersCircle));
+    c.type = CmdType::One;
+    return c;
+  }
+  if (v == "ROTATE") {
+    if (!argInt(a, 1, 0, 359, false, c.deg)) return bad(c, "E2", range("angle", 0, 359));
+    c.type = CmdType::Rotate;
+    return c;
+  }
+  return bad(c, "E1", "unknown command " + v);
 }
 
 }  // namespace dealer

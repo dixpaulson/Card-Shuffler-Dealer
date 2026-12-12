@@ -11,7 +11,7 @@ enum class Mode : uint8_t { Circle, Arc };
 
 constexpr int kMaxPlayersCircle = 15;
 constexpr int kMaxPlayersArc = 8;
-constexpr int kMinArcDeg = 60;
+constexpr int kMinArcDeg = 30;
 constexpr int kMaxArcDeg = 270;
 constexpr int kMaxCardsPerPlayer = 52;
 
@@ -43,16 +43,22 @@ float planTurretAngle(float currentDeg, float targetDeg, float windLimitDeg);
 long degToSteps(float deg, float stepsPerTurretRev);
 float stepsToDeg(long steps, float stepsPerTurretRev);
 
-// ---- Commands from the phone (one line of text per BLE write) ----
+// ---- Commands (docs/protocol.md). One line of text per BLE write or serial line. ----
 enum class CmdType : uint8_t {
-  Invalid, Mode, Players, Arc, Cards, Deal, One, Home, Stop, Status, Rotate
+  Invalid, Shuffle, Layout, Deal, One, Rotate, Home, Stop, Status
 };
 
 struct Command {
   CmdType type = CmdType::Invalid;
-  Mode mode = Mode::Circle;  // for Mode
-  int value = 0;             // players / arc / cards / player number (1-based) / degrees
-  std::string error;         // filled when type == Invalid
+  std::string verb;          // upper-case first word, for OK / DONE replies
+  Mode mode = Mode::Circle;  // LAYOUT
+  int players = 0;           // LAYOUT
+  int span = 0;              // LAYOUT ARC
+  int count = 0;             // DEAL cards per seat, SHUFFLE passes
+  int seat = 1;              // DEAL start seat, ONE seat (1-based)
+  int deg = 0;               // ROTATE absolute angle
+  const char* errCode = "";  // E1 unknown, E2 bad argument
+  std::string error;
 };
 
 Command parseCommand(const std::string& line);
