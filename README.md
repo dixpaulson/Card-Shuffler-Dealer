@@ -10,9 +10,9 @@ A 3D printed machine that shuffles a deck, rotates to face each player, and deal
 | --- | --- |
 | `cad/source/` | Editable CAD files (Fusion 360 / FreeCAD / OnShape exports) |
 | `cad/stl/` | Printable STL/3MF files, one per part |
-| `firmware/` | Microcontroller code (PlatformIO project, ESP32 + Arduino framework **(guess: framework)**) |
-| `app/` | Phone app for Android and iPhone that talks to the machine over Bluetooth LE |
-| `docs/` | Protocol spec, wiring diagram, assembly notes |
+| `firmware/` | ESP32 firmware (Arduino framework) |
+| `app/` | Flutter phone app for Android and iPhone, talks to the machine over Bluetooth LE |
+| `docs/` | Protocol spec (`protocol.md`), wiring (`wiring.md`), assembly notes |
 
 ## How it works (planned)
 
