@@ -1,0 +1,15 @@
+name: card_dealer
+description: Phone remote for the 3D printed card shuffler and dealer.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.6.0  # Flutter 3.27 or newer
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_blue_plus: ^2.3.16
+
+flutter:
+  uses-material-design: true
