@@ -43,7 +43,7 @@ A 3D printed machine that shuffles a deck, rotates to face each player, and deal
 
 ## Command protocol
 
-See [`docs/protocol.md`](docs/protocol.md). Short version: the app sends short text commands like `SHUFFLE`, `DEAL 5 4`, `ROTATE 90`, and the machine replies with `OK`, `ERR ...` or progress events.
+See [`docs/protocol.md`](docs/protocol.md). Short version: the app sends short text commands like `LAYOUT CIRCLE 4`, `DEAL 5`, `ROTATE 90`, and the machine replies with `OK`, `ERR ...` or progress events.
 
 ## Status
 
