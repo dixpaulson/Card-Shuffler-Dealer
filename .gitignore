@@ -1,0 +1,12 @@
+# PlatformIO
+firmware/.pio/
+firmware/.vscode/
+# Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
+app/pubspec.lock
+app/.idea/
+*.iml
+# misc
+.DS_Store
