@@ -13,7 +13,7 @@ The parts list in the main README is the shopping list. Drop-in swaps that need 
 | Brain | ESP32 DevKit V1 (38 pin) | Bluetooth LE built in, works with Arduino and PlatformIO |
 | Turret rotation | NEMA 17 stepper, 1.8° | Strong and precise enough to point at 15 seats |
 | Stepper driver | TMC2209 module (STEP/DIR mode) | Very quiet; an A4988 also works with the same pins |
-| Turret gearing | Printed 20T pinion on the motor, 60T ring on the turret (3:1) | More torque and finer positioning |
+| Turret gearing | Printed 15T pinion on the motor, 60T ring on the turret (1:4, from the design spec) | More torque and finer positioning |
 | Card feed | N20 geared DC motor, 6 V, ~300 rpm, with a rubber tyre | Small enough to ride on the turret |
 | Feed driver | DRV8833 dual H-bridge module | Runs the N20 both ways (reverse pulse stops double-feeds) |
 | Card sensor | IR break-beam pair (3 mm or 5 mm) across the exit slot | Confirms each card actually left, catches jams and an empty deck |

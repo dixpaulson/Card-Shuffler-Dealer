@@ -22,10 +22,10 @@
 
 #define MOTOR_FULL_STEPS_PER_REV 200   // [GUESS] standard 1.8 degree NEMA 17
 #define MICROSTEPS               16    // [GUESS] set by MS1/MS2 pins on the driver
-#define TURRET_GEAR_RATIO        3.0f  // [GUESS] printed 20T pinion driving a 60T ring gear
+#define TURRET_GEAR_RATIO        4.0f  // 1:4 per the design spec, e.g. printed 15T pinion driving a 60T ring gear
 #define STEPS_PER_TURRET_REV (MOTOR_FULL_STEPS_PER_REV * MICROSTEPS * TURRET_GEAR_RATIO)
 
-#define TURRET_MAX_SPEED_DEG_S  360.0f  // [GUESS] 9600 steps/s, near AccelStepper's comfortable limit
+#define TURRET_MAX_SPEED_DEG_S  270.0f  // [GUESS] 9600 steps/s, near AccelStepper's comfortable limit
 #define TURRET_ACCEL_DEG_S2    1440.0f  // [GUESS]
 #define TURRET_HOMING_DEG_S      90.0f
 
