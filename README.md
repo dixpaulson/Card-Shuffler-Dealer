@@ -57,5 +57,6 @@ See [`docs/protocol.md`](docs/protocol.md). Short version: the app sends short t
 
 Planning stage. No parts bought yet, nothing printed or wired.
 
-**Decided:** ESP32, Bluetooth LE, app for Android and iPhone (Flutter), up to 15 players in a full circle, or up to 8 players in an arc.
-**Decided:** random-slot carousel shuffle, one 52-card deck, mostly poker.\n**Still open:** card size (poker 63 × 88 mm assumed), exact motor choices, printer bed size, budget.
+**Decided:** ESP32, Bluetooth LE, app for Android and iPhone (Flutter), up to 15 players in a full circle, or up to 8 players in an arc, random-slot carousel shuffle, one 52-card deck, mostly poker.
+
+**Still open:** card size (poker 63 × 88 mm assumed), exact motor choices, printer bed size, budget.

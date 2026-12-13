@@ -8,7 +8,7 @@ Plain-text, one command per line, ending in `\n`. Easy to type by hand over a se
 
 | Command | Meaning | Example |
 | --- | --- | --- |
-| `SHUFFLE [passes]` | Shuffle the deck through the carousel. `passes` defaults to 1. Replies `ERR E1` until the shuffler hardware exists. | `SHUFFLE 4` |
+| `SHUFFLE [passes]` | Shuffle the deck through the carousel. `passes` defaults to 1. Replies `ERR E1` until the shuffler hardware exists. | `SHUFFLE` |
 | `LAYOUT CIRCLE <p>` | Set `p` seats spread evenly around a full circle. `p` = 2–15. | `LAYOUT CIRCLE 6` |
 | `LAYOUT ARC <p> <span>` | Set `p` seats spread evenly across an arc of `span` degrees centered on the front of the machine. `p` = 2–8, `span` = 30–270. | `LAYOUT ARC 5 180` |
 | `DEAL <n> [start]` | Deal `n` cards to each seat in the current layout, round-robin, starting at seat `start` (default 1). Refused if `n × seats` is more than the cards left. | `DEAL 5` |
